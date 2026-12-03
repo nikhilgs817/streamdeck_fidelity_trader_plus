@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 — 2026-12-02
+
+- **Trade, Orders, Positions and the other Tools keys work again** with Fidelity Trader+ 5.3. The app now draws its Tools menu as plain text that Windows can't press for another program, so the key clicks the menu label instead, only after checking that Fidelity Trader+ is the front window and the label is inside it. Order keys (Buy, Sell, Flatten, Cancel All) never use this.
+- **News** opens Tools › News, **Alerts** opens Tools › Alerts Manager, and **Settings** opens the app's settings button.
+
 ## 2.1.0 — 2026-11-25
 
 - **Design System 4**, shared with Windows Toolkit 3.1: new **Glass** look (now the default) and **Mono** look, alongside the app's own Dark and Light looks, Vivid, Neon (formerly Colourful) and Pro.

@@ -23,9 +23,19 @@ public static class ToolkitAppWindow {
  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc callback,IntPtr l);
  public static IntPtr Window(int pid){IntPtr result=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr l){uint p;GetWindowThreadProcessId(h,out p);if(p==pid&&IsWindowVisible(h)){result=h;return false;}return true;},IntPtr.Zero);return result;}
  public static int ForegroundPid(){uint p;GetWindowThreadProcessId(GetForegroundWindow(),out p);return (int)p;}
+ [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+ [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
+ [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
+ public struct POINT{public int X;public int Y;}
+ public struct RECT{public int L;public int T;public int R;public int B;}
+ public static bool Inside(IntPtr h,int x,int y){RECT r;return GetWindowRect(h,out r)&&x>=r.L&&x<=r.R&&y>=r.T&&y<=r.B;}
+ public static void Click(int x,int y){POINT o;GetCursorPos(out o);SetCursorPos(x,y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(40);SetCursorPos(o.X,o.Y);}
  public static void Focus(IntPtr h){uint pid;uint thread=GetWindowThreadProcessId(GetForegroundWindow(),out pid),me=GetCurrentThreadId();bool attached=thread!=0&&thread!=me&&AttachThreadInput(me,thread,true);try{SetForegroundWindow(h);}finally{if(attached)AttachThreadInput(me,thread,false);}}
 }
 '@
+$null=[ToolkitAppWindow]::SetProcessDPIAware()
 function Matches-App($p){
  if(-not $p -or $data.selector.names -notcontains $p.ProcessName){return $false}
  if($data.selector.path -and (-not $p.Path -or $p.Path -notmatch $data.selector.path)){return $false}
@@ -44,6 +54,7 @@ try{
  if($data.keys){$shell=New-Object -ComObject WScript.Shell;$chords=if($data.chords){@($data.chords)}else{@($data.keys)};foreach($chord in $chords){Confirm-Target;$shell.SendKeys([string]$chord);Start-Sleep -Milliseconds 30}}
  if($data.menu){
   Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+  $previous=$null
   foreach($names in @($data.menu)){
    Confirm-Target
    $root=[System.Windows.Automation.AutomationElement]::FromHandle([ToolkitAppWindow]::GetForegroundWindow())
@@ -51,12 +62,26 @@ try{
    $condition=if($conditions.Count -eq 1){$conditions[0]}else{[System.Windows.Automation.OrCondition]::new([System.Windows.Automation.Condition[]]$conditions)}
    $hits=@($root.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition) | Where-Object {$_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and $_.Current.ProcessId -eq $chosen.Id})
    $usable=@($hits | Where-Object {$pattern=$null;$_.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern) -or $_.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern) -or $_.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)})
-   if($usable.Count -lt 1 -or ($usable.Count -gt 1 -and -not $data.last)){throw 'This control is not available in the app right now. Set its keyboard shortcut in the key settings.'}
-   Confirm-Target;$element=if($data.last){$usable[$usable.Count-1]}else{$usable[0]};$pattern=$null
-   if($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){$pattern.Invoke()}
-   elseif($element.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern)){$pattern.Expand()}
-   elseif($element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)){$pattern.Select()}
-   Start-Sleep -Milliseconds 180
+   $snapshot=@($root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {($_.GetRuntimeId()) -join '.'})
+   if($usable.Count -ge 1 -and -not ($usable.Count -gt 1 -and -not $data.last)){
+    Confirm-Target;$element=if($data.last){$usable[$usable.Count-1]}else{$usable[0]};$pattern=$null
+    if($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){$pattern.Invoke()}
+    elseif($element.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern)){$pattern.Expand()}
+    elseif($element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)){$pattern.Select()}
+   }else{
+    # Some apps (WinUI tool menus such as Fidelity Trader+) draw menu entries as plain text with no pressable element.
+    # Click the label itself, preferring labels that appeared after the previous step and the first listed name.
+    $labels=@($hits | Where-Object {-not $_.Current.BoundingRectangle.IsEmpty})
+    if($previous -and $labels.Count -gt 1){$fresh=@($labels | Where-Object {$previous -notcontains (($_.GetRuntimeId()) -join '.')});if($fresh.Count -ge 1){$labels=$fresh}}
+    if($labels.Count -gt 1){foreach($wanted in @($names)){$same=@($labels | Where-Object {$_.Current.Name -eq [string]$wanted});if($same.Count -ge 1){$labels=$same;break}}}
+    if($labels.Count -lt 1 -or ($labels.Count -gt 1 -and -not $data.last)){throw 'This control is not available in the app right now. Set its keyboard shortcut in the key settings.'}
+    $label=if($data.last){$labels[$labels.Count-1]}else{$labels[0]}
+    $box=$label.Current.BoundingRectangle;$x=[int]($box.X+$box.Width/2);$y=[int]($box.Y+$box.Height/2)
+    if(-not [ToolkitAppWindow]::Inside($window,$x,$y)){throw 'This control is not visible in the app window right now.'}
+    Confirm-Target;[ToolkitAppWindow]::Click($x,$y)
+   }
+   $previous=$snapshot
+   Start-Sleep -Milliseconds 350
   }
  }
  foreach($choice in @($data.choices)){

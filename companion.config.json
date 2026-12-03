@@ -190,6 +190,7 @@
       "description": "Open Settings through the app's accessible navigation. If unavailable, enter your configured keyboard shortcut.",
       "menu": [
         [
+          "Open settings dialog",
           "Settings"
         ]
       ]
@@ -226,8 +227,7 @@
           "Tools"
         ],
         [
-          "News",
-          "News & Research"
+          "News"
         ]
       ],
       "hidden": false
@@ -243,6 +243,7 @@
           "Tools"
         ],
         [
+          "Alerts Manager",
           "Alerts"
         ]
       ],
@@ -437,7 +438,7 @@
   ],
   "uuid": "com.windowstoolkit.fidelitytrader",
   "name": "Fidelity Trader+ Controls",
-  "version": "2.1.0.0",
+  "version": "2.1.1.0",
   "profile": "profiles/Fidelity Trader+",
   "selector": {
     "names": [
