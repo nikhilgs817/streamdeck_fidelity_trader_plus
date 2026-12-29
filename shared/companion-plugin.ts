@@ -161,7 +161,7 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 								this.#pending.set(ev.action.id, setTimeout(async () => {
 									this.#pending.delete(ev.action.id);
 									if (!this.#held.has(ev.action.id)) return;
-									try { const current = await ev.action.getSettings(); if (!this.#held.has(ev.action.id) || current.shortcut?.trim() !== binding) return; await this.feedback(ev.action, await trading.send(binding), false); } catch { await this.feedback(ev.action, {status:"err",message:"Trading action unavailable"}); }
+									try { const current = await ev.action.getSettings(); if (!this.#held.has(ev.action.id) || current.shortcut?.trim() !== binding) return; await this.feedback(ev.action, await trading.send(binding), false); } catch (error) { log.warn(`${definition.id}: ${(error as Error).message || error}`); await this.feedback(ev.action, {status:"err",message:"Trading action unavailable"}); }
 								}, definition.holdMs)); return;
 							}
 							await this.feedback(ev.action, await trading.send(binding), false); return;
@@ -170,7 +170,7 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 					}
 					const shortcut = ev.payload.settings.shortcut?.trim() || definition.shortcut;
 					if (definition.operation === "focus" && !shortcut && (config.linkScheme || config.fastKeys)) {
-						await this.feedback(ev.action, await ps.run("appkeys", [config.selector.names.join("|"), config.selector.path || "", "[]"], 8000), false); return;
+						await this.feedback(ev.action, await ps.run("appkeys", [config.selector.names.join("|"), config.selector.path || "", "[]", JSON.stringify(config.selector)], 8000), false); return;
 					}
 					// Trading apps: generic keys may only send one chord and never Enter, so they cannot bypass the trading safeguards.
 					if (config.trading && shortcut && !definition.trading && !(definition.allowEnter && !ev.payload.settings.shortcut?.trim()) && (shortcut.trim().split(/\s+/).length > 1 || /(^|\+)(enter|return)$/i.test(shortcut.trim()))) {
@@ -182,7 +182,7 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 						if (!steps) { await this.feedback(ev.action, { status: "miss", message: "Use a shortcut such as Ctrl+Shift+O" }); return; }
 						if (this.#busy.has(ev.action.id)) return;
 						this.#busy.add(ev.action.id);
-						try { await this.feedback(ev.action, await ps.run("appkeys", [config.selector.names.join("|"), config.selector.path || "", JSON.stringify(steps)], 8000), false); }
+						try { await this.feedback(ev.action, await ps.run("appkeys", [config.selector.names.join("|"), config.selector.path || "", JSON.stringify(steps), JSON.stringify(config.selector)], 8000), false); }
 						finally { this.#busy.delete(ev.action.id); }
 						return;
 					}
@@ -191,7 +191,7 @@ export async function bootCompanion(config: CompanionConfig): Promise<void> {
 					if (!keys && !definition.menu && definition.operation !== "focus") { await this.feedback(ev.action, { status: "miss", message: "Set this key's shortcut in settings" }); return; }
 					const result = await controlApp({ selector: config.selector, ...(keys ? { keys, chords: shortcut!.split(/\s+/).map((chord) => shortcutToSendKeys(chord)!) } : definition.menu ? { menu: definition.menu, choices: definition.choices, last: definition.last } : {}) });
 					await this.feedback(ev.action, result, false);
-				} catch { await this.feedback(ev.action, { status: "err", message: "App controls are unavailable" }); }
+				} catch (error) { log.warn(`${definition.id}: ${(error as Error).message || error}`); await this.feedback(ev.action, { status: "err", message: "App controls are unavailable" }); }
 			}
 		}
 		streamDeck.actions.registerAction(new AppKey());

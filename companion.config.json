@@ -50,6 +50,9 @@
           "Trade"
         ],
         [
+          "Stocks"
+        ],
+        [
           "Conditional"
         ]
       ],
@@ -66,7 +69,7 @@
           ]
         }
       ],
-      "setup": "Verified manual path: Tools > Trade > Stocks dropdown > Conditional > Action > Buy + Sell bracket (OTOCO). Entry, target and stop remain editable. Automatic selection requires accessible app controls, which are not exposed on this PC; a shortcut override must open the editor rather than submit."
+      "setup": "The key opens Tools > Trade > Stocks > Conditional, then tries Action > Buy + Sell bracket (OTOCO). Entry, target and stop stay editable and no order is sent. If Fidelity Trader+ does not expose those labels, open the ticket yourself or set a shortcut that opens the editor rather than submitting."
     },
     {
       "id": "positions",
@@ -438,13 +441,20 @@
   ],
   "uuid": "com.windowstoolkit.fidelitytrader",
   "name": "Fidelity Trader+ Controls",
-  "version": "2.1.1.0",
+  "version": "2.1.2.0",
   "profile": "profiles/Fidelity Trader+",
   "selector": {
     "names": [
+      "Fidelity Trader+",
+      "FidelityTraderPlus"
+    ],
+    "fallbackNames": [
+      "ActiveTraderPro"
+    ],
+    "titles": [
       "Fidelity Trader+"
     ],
-    "path": "[\\\\/]68D72461-B3DB-4FE2-AE47-50EF0FD7254F_"
+    "path": "(?:68D72461-B3DB-4FE2-AE47-50EF0FD7254F_|FidelityTraderPlus|Fidelity Trader\\+|com\\.fidelity\\.activetrader)"
   },
   "trading": true,
   "references": [

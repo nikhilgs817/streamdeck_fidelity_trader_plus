@@ -5,7 +5,7 @@
   "description": "Unofficial Fidelity Trader+ controls for Elgato Stream Deck on Windows",
   "scripts": {
     "build": "node tools/generate.mjs && rollup -c",
-    "test": "node tools/test-workflows.mjs && node tools/test-trading-input.mjs && node tools/test-usage.mjs",
+    "test": "node tools/test-workflows.mjs && node tools/test-trading-input.mjs && node tools/test-app-identity.mjs && node tools/test-usage.mjs",
     "test:ui": "node tools/test-companion-ui.mjs",
     "validate": "streamdeck validate plugins/fidelitytrader/com.windowstoolkit.fidelitytrader.sdPlugin",
     "pack": "node tools/clean.mjs && streamdeck pack plugins/fidelitytrader/com.windowstoolkit.fidelitytrader.sdPlugin --output dist --force",

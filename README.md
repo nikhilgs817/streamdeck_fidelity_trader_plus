@@ -1,6 +1,6 @@
 # Fidelity Trader+ Controls
 
-Unofficial Windows companion for Elgato Stream Deck. Version 2.1.1.0.
+Unofficial Windows companion for Elgato Stream Deck. Version 2.1.2.0.
 
 Three editable pages organize preparation, execution and position management. Stocks only: no options workflow is bundled.
 
@@ -8,13 +8,15 @@ Three editable pages organize preparation, execution and position management. St
 - Plan: chart confirmation, watchlist, trade plan and risk check. Use linked Daily, 5-minute and 2-minute charts for context, confirmation and timing.
 - Manage: partial exit, breakeven, trailing-stop, orders and journal. The partial-exit workflow is intended for a one-third reduction after a planned 1R move; the broker must supply any position-dependent calculation.
 
-**Broker setup is required.** Buy/Sell send one explicitly configured broker hotkey using the app's symbol, account, quantity and order defaults. They do not calculate an order or append Enter. A press is never queued, retried, or repeated while held. The trading app must already be in front. Cancel orders and Flatten require a one-second hold; releasing early or leaving the page cancels that press.
+**Broker setup is required.** Buy/Sell send one explicitly configured broker hotkey using the app's symbol, account, quantity and order defaults. They do not calculate an order or append Enter. A press is never queued, retried, or repeated while held. Order keys bring the verified Fidelity Trader+ window to the front, then send the hotkey only if that window stays in front. Cancel orders and Flatten require a one-second hold; releasing early or leaving the page cancels that press.
 
 Keys marked SETUP have no working default. Match a broker-supported hotkey in the inspector. Trim 1/3, Stop to B/E and Trail stop require corresponding broker capabilities; the plugin cannot infer fills, position size or stop prices. If unsupported, manage the order in Positions / Orders. Trade plan, Risk check and Journal accept your own full http(s) URLs. No personal service addresses are bundled.
 
 In Fidelity Trader+, a hotkey with complete order defaults opens an **order preview**; you still press **Place** in the app to submit. The plugin never presses Enter or clicks Place for you.
 
-The editable OTOCO ticket was visually verified through Tools > Trade > Stocks dropdown > Conditional > Action > Buy + Sell bracket. Entry, target and stop remain editable, with no order sent. The app exposes few accessibility controls, so automatic panel and bracket opening are not guaranteed. The menu fallback requires an accessible app version; optional shortcut overrides require a matching broker-supported binding. No universal Positions, bracket, breakeven or trailing-stop shortcut is assumed.
+The OTOCO key opens Tools > Trade > Stocks > Conditional, then tries Action > Buy + Sell bracket. Entry, target and stop remain editable, with no order sent. Fidelity Trader+ exposes few accessibility controls, so automatic ticket and bracket selection can still fail on some builds; if the key cannot find those labels, open the ticket yourself or set a shortcut that opens the editor. No universal Positions, bracket, breakeven or trailing-stop shortcut is assumed.
+
+**Fidelity platform limits.** A native Trader+ hotkey with complete order defaults opens an order preview. Place (or Enter after Fidelity focuses Place) is still required unless you enable skip-preview in the ticket's Trade settings. This plugin never presses Enter, never clicks Place, and never turns skip-preview on. Immediate one-press submission is therefore a Fidelity setting, not something the Stream Deck key can invent.
 
 The Custom shortcut and other non-trading keys send one shortcut and never Enter, so they cannot be used to bypass the trading safeguards. The input dispatcher and deck behavior are tested with isolated fixtures. No live orders were placed, changed or cancelled during validation.
 
@@ -22,7 +24,7 @@ The Custom shortcut and other non-trading keys send one shortcut and never Enter
 
 ## Install in three steps
 
-1. Download **FidelityTraderPlusControls-Installer-2.1.1.0.zip** from [Releases](https://github.com/nikhilgs817/streamdeck_fidelity_trader_plus/releases/latest).
+1. Download **FidelityTraderPlusControls-Installer-2.1.2.0.zip** from [Releases](https://github.com/nikhilgs817/streamdeck_fidelity_trader_plus/releases/latest).
 2. Right-click the ZIP, choose **Extract All**, and open the extracted folder.
 3. Double-click **Install-FidelityTraderPlusControls.cmd**. Wait for the installation success message; Stream Deck restarts automatically.
 
@@ -61,7 +63,7 @@ Also in the action list: Level 2, Time and sales, Tools, Copy, Paste, Next field
 | Back | Return to the main Stream Deck keys. | Returns to your main keys |
 | Buy | Send a user-mapped broker hotkey once. Fidelity native hotkeys open an order preview and still require Place; they do not satisfy immediate submission. | Your broker hotkey (SETUP until set) |
 | Sell | Send a user-mapped broker hotkey once. Fidelity native hotkeys open an order preview and still require Place; they do not satisfy immediate submission. | Your broker hotkey (SETUP until set) |
-| OTOCO | Open the editable entry, profit-target and stop-loss bracket. This button does not send the order. | App menu: Tools › Trade › Conditional |
+| OTOCO | Open the editable entry, profit-target and stop-loss bracket. This button does not send the order. | App menu: Tools › Trade › Stocks › Conditional |
 | Positions | Show open positions in the app, including position size and profit/loss. | App menu: Tools › Positions |
 | Orders | Show working orders and fills. | App menu: Tools › Orders |
 | Trade ticket | Open the app trading workspace and editable trade controls. | App menu: Tools › Trade |
@@ -130,10 +132,11 @@ Select a key in Stream Deck and open **Look**:
 
 ## Troubleshooting
 
-- **Nothing happens when I press a key.** Shortcut keys bring Fidelity Trader+ to the front first and send nothing if another window stays in front. Click into Fidelity Trader+ once and press again.
-- **A key shows SETUP.** It has no working default. Select it and type the matching hotkey from your trading app into **Shortcut**.
+- **Nothing happens when I press a key.** Order and shortcut keys bring Fidelity Trader+ to the front first and send nothing if another window stays in front. Open Fidelity Trader+ and press again. Check the plugin log if the key reports that the app could not be verified.
+- **A key shows SETUP.** It has no working default. Select it and type the matching hotkey from your trading app into **Shortcut**. Fidelity examples include Ctrl+1.
+- **Buy or Sell opens a ticket or preview and does not place the order.** That is Fidelity Trader+ behaviour. Finish with Place in the app, or enable skip-preview in the ticket's Trade settings if you accept that risk. The plugin will not click Place for you.
 - **A key does the wrong thing, or stopped working after an app update.** Fidelity Trader+ may have changed or you may have customised that shortcut. Select the key and type the current shortcut into **Shortcut**; leave it empty to use the built-in control again.
-- **The keys don't appear when I open Fidelity Trader+.** Automatic switching needs Windows Toolkit 2.6 or later (the installer adds it), the bundled **Fidelity Trader+** profile, and **Follow focus** ticked in the **Back** key's settings. You can always pick the profile yourself from Stream Deck's profile list.
+- **The keys don't appear when I open Fidelity Trader+.** Automatic switching needs Windows Toolkit 2.6 or later (the installer adds it), the bundled **Fidelity Trader+** profile, and **Follow focus** ticked in the **Back** key's settings. You can always pick the profile yourself from Stream Deck's profile list. Detection uses the Fidelity Trader+ process name, with a window-title fallback, so a changed install folder should still match.
 - **After Back, the app keys don't come back right away.** That's on purpose: they return the next time you leave the app and come back to it.
 - **The keys don't move.** Windows **Animation effects** is off, or the key's **Animation** is set to Still. Turn either back on, or untick **Keep keys still when Windows animations are off**.
 - **One key looks different after "Use this look on all keys".** Colours, icons, labels and pictures are kept on purpose. Select the key and choose **Reset look** to start it fresh.
