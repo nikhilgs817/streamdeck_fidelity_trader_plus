@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.2 — 2026-12-29
+
+- **App detection survives Fidelity Trader+ updates.** Keys no longer require one package folder (`68D72461-…`) in the executable path. The plugin matches the Fidelity Trader+ process name, with a window-title fallback, and still ignores classic Active Trader Pro.
+- **Buy, Sell and the other order keys bring Fidelity Trader+ to the front** before sending the configured hotkey, then fail closed if that window does not stay in front. Presses older than 1.5 seconds are dropped; the previous 200 ms limit discarded legitimate presses while the keyboard helper started.
+- **OTOCO follows the current ticket path:** Tools › Trade › Stocks › Conditional, then the Buy + Sell bracket template when the app exposes it. The key still never submits the order.
+- Fidelity native hotkeys still open an order preview. Place remains a Fidelity step; the plugin does not press Enter or click Place.
+- The plugin manifest now requests Node.js 24, which Stream Deck 7.1+ uses and current Stream Deck validation requires.
+
 ## 2.1.1 — 2026-12-02
 
 - **Trade, Orders, Positions and the other Tools keys work again** with Fidelity Trader+ 5.3. The app now draws its Tools menu as plain text that Windows can't press for another program, so the key clicks the menu label instead, only after checking that Fidelity Trader+ is the front window and the label is inside it. Order keys (Buy, Sell, Flatten, Cancel All) never use this.

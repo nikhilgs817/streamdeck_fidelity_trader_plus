@@ -60,7 +60,7 @@ try{
    await wait(()=>commands().length>before);const sent=commands().at(-1);
    if(c.operation==='url')check(c.id+' opens the exact configured URL',sent.command==='url'&&sent.args[0]===(binding.destination||c.url));
    else if(c.operation==='applink')check(c.id+' opens its in-app link',sent.command==='url'&&sent.args[0]===c.link&&c.link.startsWith(config.linkScheme));
-   else if(sent.command==='appkeys'){const steps=JSON.parse(sent.args[2]);check(c.id+' sends only to the verified app',sent.args[0]===config.selector.names.join('|')&&sent.args[1]===(config.selector.path||''));if(c.shortcut==='Win+H')check(c.id+' presses Win+H',steps.some(x=>x.win===72));if(c.operation!=='focus'&&c.shortcut)check(c.id+' sends its shortcut steps',steps.some(x=>x.k||x.win));}
+   else if(sent.command==='appkeys'){const steps=JSON.parse(sent.args[2]);check(c.id+' sends only to the verified app',sent.args[0]===config.selector.names.join('|')&&sent.args[1]===(config.selector.path||'')&&(!sent.args[3]||sent.args[3]===JSON.stringify(config.selector)));if(c.shortcut==='Win+H')check(c.id+' presses Win+H',steps.some(x=>x.win===72));if(c.operation!=='focus'&&c.shortcut)check(c.id+' sends its shortcut steps',steps.some(x=>x.k||x.win));}
    else{check(c.id+' targets only the configured app',JSON.stringify(sent.data.selector)===JSON.stringify(config.selector));if(c.menu&&!needsBinding)check(c.id+' preserves panel and picker navigation',JSON.stringify(sent.data.menu)===JSON.stringify(c.menu));if(needsBinding&&c.trading)check(c.id+' sends one chord without an appended submit',sent.command==='trading-hotkey'&&sent.data.chord.key===88);}
   }
  }
@@ -72,6 +72,9 @@ try{
   const hold=config.commands.find(c=>c.holdMs),start=commands().length;press(hold,{shortcut:'Ctrl+Alt+F'});await sleep(hold.holdMs+80);check('short tap cannot fire a hold action',commands().length===start);
   event('keyDown',hold,{shortcut:'Ctrl+Alt+F'});event('willDisappear',hold);await sleep(hold.holdMs+80);check('leaving the page cancels a pending hold',commands().length===start);
   check('Buy and Sell have no guessed executable defaults',config.commands.filter(c=>['buy','sell'].includes(c.id)).every(c=>!c.shortcut&&!c.menu));
+  const otoco=config.commands.find(c=>c.id==='otoco');
+  check('OTOCO opens Tools, Trade, Stocks, then Conditional',JSON.stringify(otoco.menu)===JSON.stringify([['Tools'],['Trade'],['Stocks'],['Conditional']]));
+  check('Fidelity detection is not pinned to one package folder',!String(config.selector.path).includes('[\\\\\\\\/]68D72461')&&config.selector.names.includes('Fidelity Trader+')&&config.selector.fallbackNames.includes('ActiveTraderPro'));
  }
  if(config.trading){const sc=config.commands.find(c=>c.id==='shortcut');for(const bad of ['Ctrl+Alt+B Enter','Enter','Ctrl+Enter']){const before=commands().length,alerts=received.filter(m=>m.event==='showAlert').length;press(sc,{shortcut:bad});await wait(()=>received.filter(m=>m.event==='showAlert').length>alerts);check('custom key refuses '+bad+' in a trading app',commands().length===before);}}
  for(const style of ['app','light','neon','vivid','pro'])for(const c of config.commands){

@@ -4,14 +4,14 @@
   "PluginId": "com.windowstoolkit.fidelitytrader",
   "PluginFolder": "fidelitytrader",
   "Profile": "profiles/Fidelity Trader+",
-  "Version": "2.1.1.0",
+  "Version": "2.1.2.0",
   "Repository": "nikhilgs817/streamdeck_fidelity_trader_plus",
   "Toolkit": {
     "Version": "3.0.0.0",
     "Url": "https://github.com/nikhilgs817/windows_toolkit/releases/download/v3.0.0/WindowsToolkit-Installer-3.0.0.0.zip",
     "Sha256": "31506048f13823fdbff39b69dbfb66cb63952bb1a5ffb8c73b477a319b1df0b5"
   },
-  "PackageSha256": "90abe315753724aeb298a2c9d60964d3087cdd224f66b72648993c9a9ff3fd71",
+  "PackageSha256": "7db7282e4f2fb3380686267ba3d32a4bfd5bf3a09226dbebf78bcfd91e8e43b7",
   "RetiredPluginIds": [
     "com.dailyops.fidelitytrader.v1"
   ]

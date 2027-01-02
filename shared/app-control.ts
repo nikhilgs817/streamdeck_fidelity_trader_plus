@@ -27,19 +27,36 @@ public static class ToolkitAppWindow {
  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,System.Text.StringBuilder s,int n);
  [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
  public struct POINT{public int X;public int Y;}
  public struct RECT{public int L;public int T;public int R;public int B;}
  public static bool Inside(IntPtr h,int x,int y){RECT r;return GetWindowRect(h,out r)&&x>=r.L&&x<=r.R&&y>=r.T&&y<=r.B;}
  public static void Click(int x,int y){POINT o;GetCursorPos(out o);SetCursorPos(x,y);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(40);SetCursorPos(o.X,o.Y);}
  public static void Focus(IntPtr h){uint pid;uint thread=GetWindowThreadProcessId(GetForegroundWindow(),out pid),me=GetCurrentThreadId();bool attached=thread!=0&&thread!=me&&AttachThreadInput(me,thread,true);try{SetForegroundWindow(h);}finally{if(attached)AttachThreadInput(me,thread,false);}}
+ public static string Title(IntPtr h){var s=new System.Text.StringBuilder(512);return GetWindowText(h,s,s.Capacity)>0?s.ToString():"";}
+ public static string ProcessTitle(int pid){string title="";EnumWindows(delegate(IntPtr h,IntPtr l){uint p;GetWindowThreadProcessId(h,out p);if(p==pid&&IsWindowVisible(h)){string t=Title(h);if(!string.IsNullOrEmpty(t)){title=t;return false;}}return true;},IntPtr.Zero);return title;}
 }
 '@
 $null=[ToolkitAppWindow]::SetProcessDPIAware()
+function Test-Name($names,$value){ if(-not $names){return $false}; foreach($n in @($names)){ if($n -and ([string]$n -ieq [string]$value)){return $true} }; return $false }
+function Test-Title($titles,$title){ if(-not $titles -or -not $title){return $false}; foreach($t in @($titles)){ if($t -and $title.ToLower().Contains(([string]$t).ToLower())){return $true} }; return $false }
 function Matches-App($p){
- if(-not $p -or $data.selector.names -notcontains $p.ProcessName){return $false}
- if($data.selector.path -and (-not $p.Path -or $p.Path -notmatch $data.selector.path)){return $false}
- return $true
+ if(-not $p){return $false}
+ $name=[string]$p.ProcessName
+ $primary=Test-Name $data.selector.names $name
+ $fallback=Test-Name $data.selector.fallbackNames $name
+ if(-not $primary -and -not $fallback){return $false}
+ $path=''; try{$path=[string]$p.Path}catch{}
+ $title=''; try{$title=[string]$p.MainWindowTitle}catch{}
+ if(-not $title){ try{$title=[ToolkitAppWindow]::ProcessTitle([int]$p.Id)}catch{} }
+ $pathOk=$data.selector.path -and $path -and ($path -match $data.selector.path)
+ $titleOk=Test-Title $data.selector.titles $title
+ if($primary){
+  if(-not $data.selector.titles -and -not $data.selector.fallbackNames){ if($data.selector.path -and (-not $path -or -not $pathOk)){return $false} }
+  return $true
+ }
+ return [bool]($pathOk -or $titleOk)
 }
 try{
  $front=[ToolkitAppWindow]::ForegroundPid()
@@ -81,7 +98,7 @@ try{
     Confirm-Target;[ToolkitAppWindow]::Click($x,$y)
    }
    $previous=$snapshot
-   Start-Sleep -Milliseconds 350
+   Start-Sleep -Milliseconds 500
   }
  }
  foreach($choice in @($data.choices)){

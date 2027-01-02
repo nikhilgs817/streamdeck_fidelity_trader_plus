@@ -78,6 +78,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class WinToolkitIcon {
 	[ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -132,6 +133,7 @@ public static class WinToolkitWin {
 	[DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb, IntPtr l);
 	[DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
 	[DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr h);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder lp, int n);
 	[DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
 	[DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int idx);
 	[DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
@@ -285,6 +287,41 @@ public static class WinToolkitWin {
 		if (pids.Contains(fpid)) return true;
 		IntPtr best = IntPtr.Zero;
 		EnumWindows(delegate (IntPtr h, IntPtr l) { uint wp; GetWindowThreadProcessId(h, out wp); if (pids.Contains(wp) && IsAppWindow(h)) { best = h; return false; } return true; }, IntPtr.Zero);
+		if (best == IntPtr.Zero) return false;
+		if (IsIconic(best)) ShowWindow(best, 9);
+		uint fgThread = GetWindowThreadProcessId(fg, out fpid), me = GetCurrentThreadId();
+		bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+		BringWindowToTop(best);
+		bool ok = SetForegroundWindow(best);
+		if (attached) AttachThreadInput(me, fgThread, false);
+		if (!ok) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); SetForegroundWindow(best); }
+		return true;
+	}
+	public static string Title(IntPtr h) {
+		int n = GetWindowTextLength(h);
+		if (n <= 0) return "";
+		StringBuilder s = new StringBuilder(n + 1);
+		GetWindowText(h, s, s.Capacity);
+		return s.ToString();
+	}
+	public static string ProcessTitle(int pid) {
+		string title = "";
+		EnumWindows(delegate (IntPtr h, IntPtr l) {
+			uint p; GetWindowThreadProcessId(h, out p);
+			if (p == (uint)pid && IsWindowVisible(h)) {
+				string t = Title(h);
+				if (!string.IsNullOrEmpty(t)) { title = t; return false; }
+			}
+			return true;
+		}, IntPtr.Zero);
+		return title;
+	}
+	public static bool FocusPid(int pid) {
+		IntPtr fg = GetForegroundWindow(); uint fpid; GetWindowThreadProcessId(fg, out fpid);
+		if (fpid == (uint)pid) return true;
+		IntPtr best = IntPtr.Zero;
+		EnumWindows(delegate (IntPtr h, IntPtr l) { uint wp; GetWindowThreadProcessId(h, out wp); if (wp == (uint)pid && IsAppWindow(h)) { best = h; return false; } return true; }, IntPtr.Zero);
+		if (best == IntPtr.Zero) EnumWindows(delegate (IntPtr h, IntPtr l) { uint wp; GetWindowThreadProcessId(h, out wp); if (wp == (uint)pid && IsWindowVisible(h)) { best = h; return false; } return true; }, IntPtr.Zero);
 		if (best == IntPtr.Zero) return false;
 		if (IsIconic(best)) ShowWindow(best, 9);
 		uint fgThread = GetWindowThreadProcessId(fg, out fpid), me = GetCurrentThreadId();
@@ -778,14 +815,41 @@ while ($true) {
 			}
 			'appkeys' {
 				# a[0] = process names ("Claude"), a[1] = executable path pattern, a[2] = JSON steps [{k:"^+o"},{w:120},{win:72}]
+				# a[3] = optional full selector JSON with titles / fallbackNames for packaged apps such as Fidelity Trader+.
 				# Fails closed: nothing is typed unless the verified app is in front, and it stops if focus moves away.
 				Ensure-Native
 				$names = $a[0].Split('|')
-				$isApp = { param($procId) try { $pr = Get-Process -Id $procId -ErrorAction Stop; if ($names -notcontains $pr.ProcessName) { return $false }; if ($a[1]) { $pa = ''; try { $pa = $pr.Path } catch { }; if (-not $pa -or $pa -notmatch $a[1]) { return $false } }; return $true } catch { return $false } }
-				if (-not [WinToolkitWin]::Activate($a[0])) { $status = 'miss'; $msg = 'Open the app first.'; break }
+				$selector = $null
+				if ($a.Count -gt 3 -and $a[3]) { try { $selector = ConvertFrom-Json $a[3] } catch { $selector = $null } }
+				if (-not $selector) { $selector = [pscustomobject]@{ names = $names; path = $a[1] } }
+				$testName = { param($list, $value) if (-not $list) { return $false }; foreach ($n in @($list)) { if ($n -and ([string]$n -ieq [string]$value)) { return $true } }; return $false }
+				$testTitle = { param($list, $title) if (-not $list -or -not $title) { return $false }; foreach ($t in @($list)) { if ($t -and $title.ToLower().Contains(([string]$t).ToLower())) { return $true } }; return $false }
+				$isProc = {
+					param($pr)
+					if (-not $pr) { return $false }
+					$primary = & $testName $selector.names $pr.ProcessName
+					$fallback = & $testName $selector.fallbackNames $pr.ProcessName
+					if (-not $primary -and -not $fallback) { return $false }
+					$pa = ''; try { $pa = [string]$pr.Path } catch { }
+					$title = ''; try { $title = [string]$pr.MainWindowTitle } catch { }
+					if (-not $title) { try { $title = [WinToolkitWin]::ProcessTitle([int]$pr.Id) } catch { } }
+					$pathOk = $selector.path -and $pa -and ($pa -match $selector.path)
+					$titleOk = & $testTitle $selector.titles $title
+					if ($primary) {
+						if (-not $selector.titles -and -not $selector.fallbackNames) { if ($selector.path -and (-not $pa -or -not $pathOk)) { return $false } }
+						return $true
+					}
+					return [bool]($pathOk -or $titleOk)
+				}
+				$isApp = { param($procId) try { return [bool](& $isProc (Get-Process -Id $procId -ErrorAction Stop)) } catch { return $false } }
+				$front = [WinToolkitWin]::ForegroundPid()
+				$candidates = @(Get-Process | Where-Object { & $isProc $_ } | Sort-Object @{ Expression = { if ($_.Id -eq $front) { 0 } else { 1 } } })
+				$chosen = $null
+				foreach ($candidate in $candidates) { if ([WinToolkitWin]::FocusPid([int]$candidate.Id)) { $chosen = $candidate; break } }
+				if (-not $chosen) { $status = 'miss'; $msg = 'Open the app first.'; break }
 				Start-Sleep -Milliseconds 90
 				$target = [WinToolkitWin]::ForegroundPid()
-				if (-not (& $isApp $target)) { $status = 'miss'; $msg = 'The app did not come to the front. Nothing was sent.'; break }
+				if ($target -ne $chosen.Id -or -not (& $isApp $target)) { $status = 'miss'; $msg = 'The app did not come to the front. Nothing was sent.'; break }
 				$sh = Shell
 				# Windows PowerShell 5.1 returns a JSON array as one object from a pipeline; assign first so it enumerates.
 				$steps = ConvertFrom-Json $a[2]
